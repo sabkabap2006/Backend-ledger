@@ -104,14 +104,32 @@ async function createTransaction(req, res) {
     }
 }
 async function createInitialfundsTransaction(req, res) {
-    const { toAccount, amount, idempotencyKey } = req.body;
+    const { toAccount, amount, idempotencyKey } = req.body
+
     if (!toAccount || !amount || !idempotencyKey) {
-        return res.status(400).json({ message: "All fields (toAccount, amount, idempotencyKey) are required" });
+        return res.status(400).json({
+            message: "toAccount, amount and idempotencyKey are required"
+        })
     }
 
-    const toUserAccount = await accountModel.findById(toAccount).populate("user");
+    const toUserAccount = await accountModel.findOne({
+        _id: toAccount,
+    })
+
     if (!toUserAccount) {
-        return res.status(404).json({ message: "To account not found" });
+        return res.status(400).json({
+            message: "Invalid toAccount"
+        })
+    }
+
+    const fromUserAccount = await accountModel.findOne({
+        user: req.user._id
+    })
+
+    if (!fromUserAccount) {
+        return res.status(400).json({
+            message: "System user account not found"
+        })
     }
 
 
