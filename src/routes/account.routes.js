@@ -9,5 +9,8 @@ const router = express.Router();
  * -Protected route
  */
 router.post("/", authMiddleware, accountController.createAccountController);
-
+/**
+ * -Get All user accounts 
+ */
+router.get("/", authMiddleware, accountController.getAllUserAccountsController);
 module.exports = router;

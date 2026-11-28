@@ -23,7 +23,22 @@ async function createAccountController(req, res) {
         })
     }
 }
+async function getAllUserAccountsController(req, res) {
+    try {
+        const user = req.user
+        const accounts = await accountModel.find({ user: user._id })
+        return res.status(200).json({
+            message: "Accounts fetched successfully",
+            accounts
+        })
+    } catch (error) {
+        return res.status(500).json({
+            message: error.message || "Internal server error"
+        })
+    }
+}
 
 module.exports = {
-    createAccountController
+    createAccountController,
+    getAllUserAccountsController
 }

@@ -48,9 +48,9 @@ async function authSystemMiddleware(req, res, next) {
             return res.status(401).json({ message: "Invalid token payload" })
         }
 
-        const user = await userModel.findById(userId)
+        const user = await userModel.findById(userId).select("+systemUser")
         if (!user.systemUser) {
-            return res.status(401).json({ message: "Unauthorized, user not found" })
+            return res.status(403).json({ message: "Forbidden: system user access required" })
         }
 
         req.user = user
@@ -67,3 +67,4 @@ async function authSystemMiddleware(req, res, next) {
 module.exports = authMiddleware
 module.exports.authMiddleware = authMiddleware
 module.exports.authSystemMiddleware = authSystemMiddleware
+module.exports.authSystemUserMiddleware = authSystemMiddleware

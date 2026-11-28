@@ -103,39 +103,98 @@ async function createTransaction(req, res) {
         return res.status(500).json({ message: error.message || "Transaction failed" });
     }
 }
-async function createInitialfundsTransaction(req, res) {
-    const { toAccount, amount, idempotencyKey } = req.body
+
+/**
+ * Create initial funds transaction from system user
+ */
+async function createInitialFundsTransaction(req, res) {
+    const { toAccount, amount, idempotencyKey } = req.body;
 
     if (!toAccount || !amount || !idempotencyKey) {
         return res.status(400).json({
             message: "toAccount, amount and idempotencyKey are required"
-        })
+        });
     }
 
-    const toUserAccount = await accountModel.findOne({
-        _id: toAccount,
-    })
-
+    const toUserAccount = await accountModel.findById(toAccount);
     if (!toUserAccount) {
         return res.status(400).json({
             message: "Invalid toAccount"
-        })
+        });
     }
 
     const fromUserAccount = await accountModel.findOne({
         user: req.user._id
-    })
+    });
 
     if (!fromUserAccount) {
         return res.status(400).json({
             message: "System user account not found"
-        })
+        });
     }
 
+    const isTransactionAlreadyExists = await Transaction.findOne({
+        idempotencyKey: idempotencyKey
+    });
 
+    if (isTransactionAlreadyExists) {
+        return res.status(200).json({
+            message: "Transaction already exists",
+            transaction: isTransactionAlreadyExists
+        });
+    }
+
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+        const transactionDocs = await Transaction.create([{
+            fromAccount: fromUserAccount._id,
+            toAccount: toAccount,
+            amount: amount,
+            type: "initial-funds",
+            idempotencyKey: idempotencyKey,
+            userId: req.user._id,
+            status: "Pending"
+        }], { session });
+
+        const transaction = transactionDocs[0];
+
+        await ledgerModel.create([{
+            account: fromUserAccount._id,
+            amount: amount,
+            transaction: transaction._id,
+            type: "debit"
+        }], { session });
+
+        await ledgerModel.create([{
+            account: toAccount,
+            amount: amount,
+            transaction: transaction._id,
+            type: "credit"
+        }], { session });
+
+        transaction.status = "Completed";
+        await transaction.save({ session });
+
+        await session.commitTransaction();
+        session.endSession();
+
+        return res.status(201).json({
+            message: "Initial funds transaction completed successfully",
+            transaction: transaction
+        });
+    } catch (error) {
+        await session.abortTransaction();
+        session.endSession();
+        return res.status(500).json({
+            message: error.message || "Failed to create initial funds transaction"
+        });
+    }
 }
 
-
 module.exports = {
-    createTransaction
+    createTransaction,
+    createInitialFundsTransaction,
+    createInitialfundsTransaction: createInitialFundsTransaction
 };
